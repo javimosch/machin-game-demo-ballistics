@@ -1,0 +1,62 @@
+type Vec3 struct{x float y float z float}
+
+func v3(x,y,z)(v){v=Vec3{x,y,z}}
+
+func v3_add(a,b)(r){r=v3(a.x+b.x,a.y+b.y,a.z+b.z)}
+
+func v3_sub(a,b)(r){r=v3(a.x-b.x,a.y-b.y,a.z-b.z)}
+
+func v3_scale(a,s)(r){r=v3(a.x*s,a.y*s,a.z*s)}
+
+func v3_len(a)(l){l=sqrt(a.x*a.x+a.y*a.y+a.z*a.z)}
+
+func v3_dist(a,b)(d){d=v3_len(v3_sub(a,b))}
+
+func v3_len_sq(a)(d){d=a.x*a.x+a.y*a.y+a.z*a.z}
+
+extern "raylib"{header "raylib.h" link "raylib" link "GL" link "m" link "pthread" link "dl" link "rt" link "X11" cstruct Color{r u8 g u8 b u8 a u8}cstruct Vector2{x f32 y f32}cstruct Vector3{x f32 y f32 z f32}cstruct Camera3D{position Vector3 target Vector3 up Vector3 fovy f32 projection i32}fn InitWindow(i32,i32,string)fn SetTargetFPS(i32)fn WindowShouldClose()bool fn BeginDrawing()fn EndDrawing()fn ClearBackground(Color)fn BeginMode3D(Camera3D)fn EndMode3D()fn DrawSphere(Vector3,f32,Color)fn DrawCube(Vector3,f32,f32,f32,Color)fn DrawLine3D(Vector3,Vector3,Color)fn DrawGrid(i32,f32)fn DrawText(string,i32,i32,i32,Color)fn DrawFPS(i32,i32)fn DisableCursor()fn EnableCursor()fn IsKeyDown(i32)bool fn IsKeyPressed(i32)bool fn GetMouseDelta()Vector2 fn GetFrameTime()f32 fn CloseWindow()}
+
+func col(r,g,b)(c){c=Color{r,g,b,255}}
+
+func col_a(r,g,b,a)(c){c=Color{r,g,b,a}}
+
+func rlv(v)(o){o=Vector3{v.x,v.y,v.z}}
+
+func clampf(v,lo,hi)(o){o=v  if o<lo{o=lo}if o>hi{o=hi}}
+
+func rad(d)(r){r=d*3.14159265/180.0}
+
+func deg(r)(d){d=r*180.0/3.14159265}
+
+var GRAVITY=-12.0
+
+var DRAG_COEFF=0.003
+
+var WIND_X=0.4
+
+var PHYS_DT=0.016666
+
+var CANNON_X=0.0
+
+var CANNON_Y=0.5
+
+var CANNON_Z=8.0
+
+var MAX_STEPS=500
+
+type FlyCam struct{pos Vec3  yaw float  pitch float}
+
+func fc_new()(c){px:=14.0  py:=8.0  pz:=16.0 l:=sqrt(px*px+py*py+pz*pz)+0.0000001 c=FlyCam{v3(px,py,pz),atan2(0.0-px,0.0-pz),asin(py/l)}}
+
+func fc_forward(c)(f){f=v3(cos(c.pitch)*sin(c.yaw),sin(c.pitch)*-1.0,cos(c.pitch)*cos(c.yaw))}
+
+func fc_right(c)(f){f=v3(cos(c.yaw),0.0,sin(c.yaw)*-1.0)}
+
+func fc_update(c,dt)(nc){nc=c md:=GetMouseDelta()nc.yaw=c.yaw+md.x*0.004 nc.pitch=c.pitch+md.y*0.004 if nc.pitch>1.4{nc.pitch=1.4}if nc.pitch<0.0-1.4{nc.pitch=0.0-1.4}spd:=14.0*dt fwd:=fc_forward(nc)rit:=fc_right(nc)up:=v3(0.0,1.0,0.0)if IsKeyDown(87){nc.pos=v3_add(nc.pos,v3_scale(fwd,spd))}if IsKeyDown(83){nc.pos=v3_sub(nc.pos,v3_scale(fwd,spd))}if IsKeyDown(65){nc.pos=v3_sub(nc.pos,v3_scale(rit,spd))}if IsKeyDown(68){nc.pos=v3_add(nc.pos,v3_scale(rit,spd))}if IsKeyDown(81){nc.pos=v3_sub(nc.pos,v3_scale(up,spd))}if IsKeyDown(69){nc.pos=v3_add(nc.pos,v3_scale(up,spd))}if IsKeyDown(340){spd=spd*3.0}if IsKeyDown(82){nc=fc_new()}}
+
+func fc_camera(c)(cam){fwd:=fc_forward(c)tgt:=v3_add(c.pos,fwd)cam=Camera3D{rlv(c.pos),rlv(tgt),Vector3{0.0,1.0,0.0},55.0,0}}
+
+func compute_traj(sx,sy,sz,vx,vy,vz)(pos,steps){pos=[]Vec3{}px:=sx  py:=sy  pz:=sz cvx:=vx  cvy:=vy  cvz:=vz steps=0 while steps<MAX_STEPS{pos=append(pos,v3(px,py,pz))spd:=v3_len(v3(cvx,cvy,cvz))drag:=DRAG_COEFF*spd cvx=cvx+(0.0-drag*cvx+WIND_X)*PHYS_DT cvy=cvy+(0.0-drag*cvy+GRAVITY)*PHYS_DT cvz=cvz+(0.0-drag*cvz)*PHYS_DT px=px+cvx*PHYS_DT py=py+cvy*PHYS_DT pz=pz+cvz*PHYS_DT steps=steps+1 if py<0.0{break}}}
+
+func main(){InitWindow(1100,720,"machin — ballistics")SetTargetFPS(0)DisableCursor()target_x:=8.0+0.0 target_z:=-3.0+0.0 target_r:=1.2 cam:=fc_new()angle:=38.0 power:=18.0 phase:=0 ppx:=0.0  ppy:=0.0  ppz:=0.0 pvx:=0.0  pvy:=0.0  pvz:=0.0 trail:=[]Vec3{}hit:=0 timer:=0.0 while WindowShouldClose()==false{dt:=GetFrameTime()if dt>0.1{dt=0.016666}cam=fc_update(cam,dt)if phase==0{if IsKeyDown(265){angle=angle+40.0*dt}if IsKeyDown(264){angle=angle-40.0*dt}if IsKeyDown(262){power=power+20.0*dt}if IsKeyDown(263){power=power-20.0*dt}angle=clampf(angle,5.0,85.0)power=clampf(power,4.0,50.0)if IsKeyPressed(32){phase=1 angr:=rad(angle)ppx=CANNON_X ppy=CANNON_Y ppz=CANNON_Z pvx=0.0 pvy=power*sin(angr)pvz=0.0-power*cos(angr)trail=[]Vec3{}trail=append(trail,v3(ppx,ppy,ppz))hit=0}}if phase==1{spd:=v3_len(v3(pvx,pvy,pvz))drag:=DRAG_COEFF*spd pvx=pvx+(0.0-drag*pvx+WIND_X)*PHYS_DT pvy=pvy+(0.0-drag*pvy+GRAVITY)*PHYS_DT pvz=pvz+(0.0-drag*pvz)*PHYS_DT ppx=ppx+pvx*PHYS_DT ppy=ppy+pvy*PHYS_DT ppz=ppz+pvz*PHYS_DT trail=append(trail,v3(ppx,ppy,ppz))if ppy<0.0{phase=2 timer=2.0 dx:=ppx-target_x dz:=ppz-target_z d:=sqrt(dx*dx+dz*dz)if d<target_r{hit=1}}if len(trail)>500{phase=2  timer=1.0}}if phase==2{timer=timer-dt if timer<0.0{phase=0}}traj_pos,traj_n:=compute_traj(CANNON_X,CANNON_Y,CANNON_Z,0.0,power*sin(rad(angle)),0.0-power*cos(rad(angle)))BeginDrawing()ClearBackground(col(12,14,22))BeginMode3D(fc_camera(cam))DrawGrid(25,2.0)tc:=col(80,220,80)if hit==1{tc=col(220,80,60)}DrawSphere(rlv(v3(target_x,0.5,target_z)),target_r,tc)dts:=0 while dts<12{a:=float(dts)*2.0*pi()/12.0 p1:=v3(target_x+target_r*cos(a),0.02,target_z+target_r*sin(a))p2:=v3(target_x+target_r*cos(a+0.5),0.02,target_z+target_r*sin(a+0.5))DrawLine3D(rlv(p1),rlv(p2),col(60,180,60))dts=dts+1}if phase==0{s:=0 while s<traj_n{p:=traj_pos[s]if s%3==0{DrawSphere(rlv(p),0.04,col_a(120,140,200,80))}s=s+1}}DrawCube(Vector3{CANNON_X,0.15,CANNON_Z},1.2,0.3,1.0,col(65,65,85))DrawLine3D(Vector3{CANNON_X-0.6,0.02,CANNON_Z},Vector3{CANNON_X+0.6,0.02,CANNON_Z},col(40,40,55))DrawLine3D(Vector3{CANNON_X,0.02,CANNON_Z-0.5},Vector3{CANNON_X,0.02,CANNON_Z+0.5},col(40,40,55))angr:=rad(angle)aim:=v3(0.0,sin(angr),0.0-cos(angr))piv:=v3(CANNON_X,CANNON_Y,CANNON_Z)muz:=v3_add(piv,v3_scale(aim,1.6))DrawLine3D(rlv(piv),rlv(muz),col(150,150,170))DrawSphere(rlv(muz),0.08,col(120,120,140))if phase>=1{t:=0 while t<len(trail){tr:=trail[t]DrawSphere(rlv(tr),0.04,col_a(200,150,60,120))t=t+1}DrawSphere(rlv(v3(ppx,ppy,ppz)),0.2,col(255,200,80))if len(trail)==1{DrawSphere(rlv(muz),0.4,col(255,220,100))}}if phase==2{if hit==1{DrawText("HIT",500,320,40,col(80,255,80))}else{rdx:=ppx-target_x rdz:=ppz-target_z dist:=sqrt(rdx*rdx+rdz*rdz)DrawText("MISS by "+str(int(dist*10)/10)+"m",440,320,32,col(255,100,80))}}EndMode3D()DrawText("machin — ballistics",16,12,22,col(235,238,248))hud:="angle "+str(int(angle))+"°  |  power "+str(int(power))if phase==0{hud=hud+"  |  [UP/DOWN] aim  [LEFT/RIGHT] power  [SPACE] fire"}if phase==1{hud=hud+"  |  IN FLIGHT"}DrawText(hud,16,40,14,col(140,150,175))DrawText("WASD fly · mouse look  |  R reset camera",16,58,13,col(110,120,145))EndDrawing()}EnableCursor()CloseWindow()}
+
